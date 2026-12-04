@@ -1,0 +1,143 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\UserRole;
+use App\Enums\UserStatus;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\Notifiable;
+use Laravel\Sanctum\HasApiTokens;
+
+class User extends Authenticatable
+{
+    use HasApiTokens, HasFactory, Notifiable, SoftDeletes;
+
+    /**
+     * The attributes that are mass assignable.
+     *
+     * @var array<int, string>
+     */
+    protected $fillable = [
+        'branch_id',
+        'name',
+        'email',
+        'phone',
+        'employee_code',
+        'password',
+        'role',
+        'status',
+        'email_verified_at',
+        'last_login_at',
+        'last_login_ip',
+    ];
+
+    /**
+     * The attributes that should be hidden for serialization.
+     *
+     * @var array<int, string>
+     */
+    protected $hidden = [
+        'password',
+        'remember_token',
+    ];
+
+    /**
+     * Get the attributes that should be cast.
+     *
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'email_verified_at' => 'datetime',
+            'last_login_at' => 'datetime',
+            'password' => 'hashed',
+            'role' => UserRole::class,
+            'status' => UserStatus::class,
+        ];
+    }
+
+    /**
+     * Associated branch.
+     */
+    public function branch(): BelongsTo
+    {
+        return $this->belongsTo(Branch::class);
+    }
+
+    /**
+     * Check if user is Super Admin.
+     */
+    public function isSuperAdmin(): bool
+    {
+        return $this->role === UserRole::SUPER_ADMIN;
+    }
+
+    /**
+     * Check if user is Branch Admin.
+     */
+    public function isBranchAdmin(): bool
+    {
+        return $this->role === UserRole::BRANCH_ADMIN;
+    }
+
+    /**
+     * Check if user is Team Leader.
+     */
+    public function isTeamLeader(): bool
+    {
+        return $this->role === UserRole::TEAM_LEADER;
+    }
+
+    /**
+     * Check if user is Employee / Telecaller.
+     */
+    public function isEmployee(): bool
+    {
+        return $this->role === UserRole::EMPLOYEE;
+    }
+
+    /**
+     * Verify if user possesses any of the specified roles.
+     *
+     * @param UserRole|string|array<UserRole|string> $roles
+     */
+    public function hasRole(UserRole|string|array $roles): bool
+    {
+        if (!is_array($roles)) {
+            $roles = [$roles];
+        }
+
+        foreach ($roles as $role) {
+            $roleValue = $role instanceof UserRole ? $role->value : $role;
+            if ($this->role->value === $roleValue) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Check if account is active.
+     */
+    public function isActive(): bool
+    {
+        return $this->status === UserStatus::ACTIVE;
+    }
+
+    /**
+     * Check if user has permission to manage or view a given branch.
+     */
+    public function canAccessBranch(?int $branchId): bool
+    {
+        if ($this->isSuperAdmin()) {
+            return true;
+        }
+
+        return $this->branch_id !== null && $this->branch_id === $branchId;
+    }
+}
