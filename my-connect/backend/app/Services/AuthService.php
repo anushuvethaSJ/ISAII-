@@ -17,7 +17,7 @@ class AuthService
      */
     public function authenticate(string $email, string $password, Request $request, ?string $deviceName = null): array
     {
-        $user = User::with('branch')->where('email', $email)->first();
+        $user = User::with(['branch', 'organization'])->where('email', $email)->first();
 
         // 1. Check user existence and password hash
         if (!$user || !Hash::check($password, $user->password)) {
@@ -46,6 +46,21 @@ class AuthService
 
             throw ValidationException::withMessages([
                 'email' => ['Your enterprise account is currently ' . $user->status->label() . '. Please contact the Super Admin.'],
+            ]);
+        }
+
+        // 2b. Check if user's organization is deactivated (for non-super-admin users)
+        if (!$user->isSuperAdmin() && $user->organization && !$user->organization->isActive()) {
+            $this->logActivity(
+                userId: $user->id,
+                email: $email,
+                event: 'login_failed',
+                request: $request,
+                metadata: ['reason' => 'organization_inactive', 'organization_id' => $user->organization_id]
+            );
+
+            throw ValidationException::withMessages([
+                'email' => ['Your organization is currently deactivated. Please contact the Super Administrator.'],
             ]);
         }
 
@@ -88,6 +103,14 @@ class AuthService
                 'role' => $user->role->value,
                 'role_label' => $user->role->label(),
                 'status' => $user->status->value,
+                'designation' => $user->designation,
+                'must_change_password' => (bool) $user->must_change_password,
+                'organization' => $user->organization ? [
+                    'id' => $user->organization->id,
+                    'organization_name' => $user->organization->organization_name,
+                    'organization_code' => $user->organization->organization_code,
+                    'status' => $user->organization->status,
+                ] : null,
                 'branch' => $user->branch ? [
                     'id' => $user->branch->id,
                     'name' => $user->branch->name,

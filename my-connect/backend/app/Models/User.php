@@ -21,12 +21,16 @@ class User extends Authenticatable
      * @var array<int, string>
      */
     protected $fillable = [
+        'organization_id',
         'branch_id',
         'name',
         'email',
         'phone',
         'employee_code',
+        'designation',
+        'joining_date',
         'password',
+        'must_change_password',
         'role',
         'status',
         'email_verified_at',
@@ -54,10 +58,20 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'last_login_at' => 'datetime',
+            'joining_date' => 'date:Y-m-d',
+            'must_change_password' => 'boolean',
             'password' => 'hashed',
             'role' => UserRole::class,
             'status' => UserStatus::class,
         ];
+    }
+
+    /**
+     * Associated organization.
+     */
+    public function organization(): BelongsTo
+    {
+        return $this->belongsTo(Organization::class);
     }
 
     /**

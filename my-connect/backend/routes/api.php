@@ -1,7 +1,20 @@
 <?php
 
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\BranchController;
+use App\Http\Controllers\Api\CallController;
+use App\Http\Controllers\Api\CustomerController;
+use App\Http\Controllers\Api\EmployeeController;
+use App\Http\Controllers\Api\LeadController;
+use App\Http\Controllers\Api\NotificationController;
+use App\Http\Controllers\Api\OrganizationController;
 use App\Http\Controllers\Api\ProfileController;
+use App\Http\Controllers\Api\TaskController;
+use App\Http\Controllers\Api\TelephonySettingController;
+use App\Http\Controllers\Api\TelephonyWebhookController;
+use App\Models\Branch;
+use App\Models\Organization;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -32,6 +45,10 @@ Route::prefix('v1')->group(function () {
         Route::post('/login', [AuthController::class, 'login'])->name('auth.login');
     });
 
+    // Public Telephony Provider Webhooks (validated by provider + optional secret)
+    Route::post('/telephony/webhooks/{provider}', [TelephonyWebhookController::class, 'handle'])
+        ->name('telephony.webhook');
+
     // Protected Endpoints: Sanctum Token + Active Account Verification
     Route::middleware(['auth:sanctum', 'account.active'])->group(function () {
 
@@ -54,7 +71,13 @@ Route::prefix('v1')->group(function () {
                     'success' => true,
                     'message' => 'Super Admin Authorized Access Verified',
                     'data' => [
-                        'accessible_modules' => ['branches', 'all_users', 'telephony_config', 'audit_logs', 'global_reports'],
+                        'total_organizations' => Organization::count(),
+                        'active_organizations' => Organization::where('status', 'active')->count(),
+                        'total_branches' => Branch::count(),
+                        'active_branches' => Branch::where('status', 'active')->count(),
+                        'total_employees' => User::where('role', '!=', 'super_admin')->count(),
+                        'active_employees' => User::where('role', '!=', 'super_admin')->where('status', 'active')->count(),
+                        'accessible_modules' => ['organizations', 'branches', 'employees', 'audit_logs'],
                     ]
                 ]);
             });
@@ -63,12 +86,20 @@ Route::prefix('v1')->group(function () {
         // 2. Branch Admin Scope
         Route::prefix('branch-admin')->middleware('role:branch_admin')->group(function () {
             Route::get('/overview', function (Request $request) {
+                $user = $request->user();
+                $branch = $user->branch()->with(['organization:id,organization_name,organization_code', 'manager:id,name,email'])->first();
+                $branchEmployees = User::where('branch_id', $user->branch_id)->where('role', '!=', 'super_admin');
+
                 return response()->json([
                     'success' => true,
                     'message' => 'Branch Admin Authorized Access Verified',
                     'data' => [
-                        'branch_id' => $request->user()->branch_id,
-                        'accessible_modules' => ['branch_team', 'branch_leads', 'call_monitoring', 'branch_reports'],
+                        'branch' => $branch,
+                        'total_employees' => (clone $branchEmployees)->count(),
+                        'active_employees' => (clone $branchEmployees)->where('status', 'active')->count(),
+                        'team_leaders_count' => (clone $branchEmployees)->where('role', 'team_leader')->count(),
+                        'telecallers_count' => (clone $branchEmployees)->where('role', 'employee')->count(),
+                        'accessible_modules' => ['branch_overview', 'branch_employees', 'employee_creation'],
                     ]
                 ]);
             });
@@ -98,6 +129,99 @@ Route::prefix('v1')->group(function () {
                     ]
                 ]);
             });
+        });
+
+        // -------------------------------------------------------------
+        // PART 2: ORGANIZATION, BRANCH & EMPLOYEE MANAGEMENT APIS
+        // -------------------------------------------------------------
+
+        // Organizations (Super Admin only)
+        Route::prefix('organizations')->middleware('role:super_admin')->group(function () {
+            Route::get('/', [OrganizationController::class, 'index']);
+            Route::post('/', [OrganizationController::class, 'store']);
+            Route::get('/{id}', [OrganizationController::class, 'show']);
+            Route::put('/{id}', [OrganizationController::class, 'update']);
+            Route::patch('/{id}/status', [OrganizationController::class, 'updateStatus']);
+        });
+
+        // Branches (Read/Update scoped in controller; Create/Status Super Admin only)
+        Route::prefix('branches')->group(function () {
+            Route::get('/', [BranchController::class, 'index'])->middleware('role:super_admin,branch_admin,team_leader');
+            Route::post('/', [BranchController::class, 'store'])->middleware('role:super_admin');
+            Route::get('/{id}', [BranchController::class, 'show'])->middleware('role:super_admin,branch_admin,team_leader');
+            Route::put('/{id}', [BranchController::class, 'update'])->middleware('role:super_admin,branch_admin');
+            Route::patch('/{id}/status', [BranchController::class, 'updateStatus'])->middleware('role:super_admin');
+        });
+
+        // Employees (Read/Manage scoped in controller)
+        Route::prefix('employees')->group(function () {
+            Route::get('/', [EmployeeController::class, 'index'])->middleware('role:super_admin,branch_admin,team_leader');
+            Route::post('/', [EmployeeController::class, 'store'])->middleware('role:super_admin,branch_admin');
+            Route::get('/{id}', [EmployeeController::class, 'show'])->middleware('role:super_admin,branch_admin,team_leader,employee');
+            Route::put('/{id}', [EmployeeController::class, 'update'])->middleware('role:super_admin,branch_admin');
+            Route::patch('/{id}/status', [EmployeeController::class, 'updateStatus'])->middleware('role:super_admin,branch_admin');
+        });
+
+        // -------------------------------------------------------------
+        // PART 3: CRM, CUSTOMER & LEAD MANAGEMENT APIS
+        // -------------------------------------------------------------
+        Route::get('/crm/overview', [LeadController::class, 'overview']);
+
+        // Customers
+        Route::prefix('customers')->group(function () {
+            Route::get('/', [CustomerController::class, 'index']);
+            Route::post('/check-duplicates', [CustomerController::class, 'checkDuplicates']);
+            Route::post('/', [CustomerController::class, 'store']);
+            Route::get('/{id}', [CustomerController::class, 'show']);
+            Route::put('/{id}', [CustomerController::class, 'update']);
+            Route::patch('/{id}/status', [CustomerController::class, 'updateStatus'])->middleware('role:super_admin,branch_admin,team_leader');
+        });
+
+        // Leads & Pipeline
+        Route::prefix('leads')->group(function () {
+            Route::get('/', [LeadController::class, 'index']);
+            Route::post('/', [LeadController::class, 'store']);
+            Route::post('/bulk-assign', [LeadController::class, 'bulkAssign'])->middleware('role:super_admin,branch_admin,team_leader');
+            Route::get('/{id}', [LeadController::class, 'show']);
+            Route::put('/{id}', [LeadController::class, 'update']);
+            Route::delete('/{id}', [LeadController::class, 'destroy'])->middleware('role:super_admin,branch_admin');
+            Route::post('/{id}/assign', [LeadController::class, 'assign'])->middleware('role:super_admin,branch_admin,team_leader');
+            Route::post('/{id}/transfer', [LeadController::class, 'transfer'])->middleware('role:super_admin,branch_admin,team_leader');
+            Route::post('/{id}/activities', [LeadController::class, 'addActivity']);
+        });
+
+        // -------------------------------------------------------------
+        // PART 4: CLOUD TELEPHONY & CALL MANAGEMENT APIS
+        // -------------------------------------------------------------
+        Route::prefix('telephony')->group(function () {
+            Route::get('/settings', [TelephonySettingController::class, 'show']);
+            Route::put('/settings', [TelephonySettingController::class, 'update'])->middleware('role:super_admin');
+        });
+
+        Route::prefix('calls')->group(function () {
+            Route::get('/', [CallController::class, 'index']);
+            Route::post('/outbound', [CallController::class, 'initiateOutbound']);
+            Route::get('/{id}', [CallController::class, 'show']);
+            Route::patch('/{id}/notes', [CallController::class, 'updateNotes']);
+            Route::post('/{id}/hangup', [CallController::class, 'hangup']);
+            Route::post('/{id}/recording/sync', [CallController::class, 'syncRecording']);
+            Route::get('/{id}/recording/stream', [CallController::class, 'streamRecording'])->name('calls.recording.stream');
+        });
+
+        // -------------------------------------------------------------
+        // PART 6: FOLLOW-UP, TASKS & NOTIFICATION AUTOMATION APIS
+        // -------------------------------------------------------------
+        Route::prefix('tasks')->group(function () {
+            Route::get('/', [TaskController::class, 'index']);
+            Route::post('/', [TaskController::class, 'store']);
+            Route::post('/process-reminders', [TaskController::class, 'processReminders'])->middleware('role:super_admin,branch_admin,team_leader');
+            Route::patch('/{id}/status', [TaskController::class, 'updateStatus']);
+        });
+
+        Route::prefix('notifications')->group(function () {
+            Route::get('/', [NotificationController::class, 'index']);
+            Route::post('/read-all', [NotificationController::class, 'markAllAsRead']);
+            Route::patch('/{id}/read', [NotificationController::class, 'markAsRead']);
         });
     });
 });

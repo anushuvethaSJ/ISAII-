@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\Branch;
+use App\Models\Organization;
 use Illuminate\Database\Seeder;
 
 class BranchSeeder extends Seeder
@@ -12,8 +13,11 @@ class BranchSeeder extends Seeder
      */
     public function run(): void
     {
+        $primaryOrg = Organization::where('organization_code', 'ORG-MC-01')->first();
+
         $branches = [
             [
+                'organization_id' => $primaryOrg?->id,
                 'name' => 'Mumbai Corporate Headquarters',
                 'code' => 'BR-MUM-01',
                 'city' => 'Mumbai',
@@ -25,6 +29,7 @@ class BranchSeeder extends Seeder
                 'status' => 'active',
             ],
             [
+                'organization_id' => $primaryOrg?->id,
                 'name' => 'Delhi North Regional Office',
                 'code' => 'BR-DEL-02',
                 'city' => 'New Delhi',
@@ -36,6 +41,7 @@ class BranchSeeder extends Seeder
                 'status' => 'active',
             ],
             [
+                'organization_id' => $primaryOrg?->id,
                 'name' => 'Bengaluru Tech & Call Operations',
                 'code' => 'BR-BLR-03',
                 'city' => 'Bengaluru',
@@ -49,7 +55,10 @@ class BranchSeeder extends Seeder
         ];
 
         foreach ($branches as $branch) {
-            Branch::updateOrCreate(['code' => $branch['code']], $branch);
+            Branch::updateOrCreate(
+                ['organization_id' => $branch['organization_id'], 'code' => $branch['code']],
+                $branch
+            );
         }
     }
 }

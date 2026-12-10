@@ -1,0 +1,405 @@
+"use client";
+
+import React, { useCallback, useEffect, useState } from "react";
+import { useAuth } from "@/context/AuthContext";
+import { ProtectedRoute } from "@/components/layout/ProtectedRoute";
+import { ApiClient } from "@/lib/api";
+import { EmployeeRecord } from "@/types/auth";
+import { Card } from "@/components/ui/Card";
+import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { ToastBanner } from "@/components/ui/ToastBanner";
+import { Users, Plus, Search, Edit, Power, Eye, Loader2, KeyRound } from "lucide-react";
+
+export default function BranchAdminEmployeesPage() {
+  const { user } = useAuth();
+  const [employees, setEmployees] = useState<EmployeeRecord[]>([]);
+  const [page, setPage] = useState(1);
+  const [lastPage, setLastPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [search, setSearch] = useState("");
+  const [roleFilter, setRoleFilter] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [toast, setToast] = useState<{ type: "success" | "error"; message: string } | null>(null);
+  const [tempPasswordBanner, setTempPasswordBanner] = useState<{ email: string; password: string } | null>(null);
+
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editingEmp, setEditingEmp] = useState<EmployeeRecord | null>(null);
+  const [viewingEmp, setViewingEmp] = useState<EmployeeRecord | null>(null);
+  const [formData, setFormData] = useState({
+    employee_code: "",
+    name: "",
+    email: "",
+    phone: "",
+    designation: "Telecaller Executive",
+    joining_date: new Date().toISOString().slice(0, 10),
+    role: "employee",
+  });
+  const [saving, setSaving] = useState(false);
+
+  const [confirmTarget, setConfirmTarget] = useState<EmployeeRecord | null>(null);
+  const [statusUpdating, setStatusUpdating] = useState(false);
+
+  const loadEmployees = useCallback(async () => {
+    try {
+      setLoading(true);
+      const res = await ApiClient.getEmployees({
+        search,
+        role: roleFilter,
+        page,
+        per_page: 10,
+      });
+      setEmployees(res.data);
+      setLastPage(res.last_page);
+      setTotal(res.total);
+    } catch (err: any) {
+      setToast({ type: "error", message: err.message || "Failed to load branch employees." });
+    } finally {
+      setLoading(false);
+    }
+  }, [search, roleFilter, page]);
+
+  useEffect(() => {
+    loadEmployees();
+  }, [loadEmployees]);
+
+  const openCreateModal = () => {
+    setEditingEmp(null);
+    setFormData({
+      employee_code: "",
+      name: "",
+      email: "",
+      phone: "",
+      designation: "Telecaller Executive",
+      joining_date: new Date().toISOString().slice(0, 10),
+      role: "employee",
+    });
+    setModalOpen(true);
+  };
+
+  const openEditModal = (emp: EmployeeRecord) => {
+    setEditingEmp(emp);
+    setFormData({
+      employee_code: emp.employee_code || "",
+      name: emp.name,
+      email: emp.email,
+      phone: emp.phone || "",
+      designation: emp.designation || "",
+      joining_date: emp.joining_date || new Date().toISOString().slice(0, 10),
+      role: emp.role,
+    });
+    setModalOpen(true);
+  };
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    setToast(null);
+    try {
+      if (editingEmp) {
+        await ApiClient.updateEmployee(editingEmp.id, formData);
+        setToast({ type: "success", message: "Branch employee updated successfully." });
+      } else {
+        const res = await ApiClient.createEmployee(formData);
+        setToast({ type: "success", message: `Employee ${res.employee.name} added to your branch.` });
+        setTempPasswordBanner({ email: res.employee.email, password: res.temporary_password });
+      }
+      setModalOpen(false);
+      await loadEmployees();
+    } catch (err: any) {
+      setToast({ type: "error", message: err.message || "Operation failed." });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleToggleStatus = async () => {
+    if (!confirmTarget) return;
+    setStatusUpdating(true);
+    const nextStatus = confirmTarget.status === "active" ? "inactive" : "active";
+    try {
+      await ApiClient.updateEmployeeStatus(confirmTarget.id, nextStatus);
+      setToast({ type: "success", message: `${confirmTarget.name} is now ${nextStatus}.` });
+      setConfirmTarget(null);
+      await loadEmployees();
+    } catch (err: any) {
+      setToast({ type: "error", message: err.message || "Failed to update status." });
+    } finally {
+      setStatusUpdating(false);
+    }
+  };
+
+  return (
+    <ProtectedRoute allowedRoles={["branch_admin", "super_admin"]}>
+      <div className="space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-3 border-b border-slate-800">
+          <div>
+            <h2 className="text-xl font-bold text-white tracking-tight flex items-center gap-2">
+              <Users className="w-5 h-5 text-brand-400" />
+              <span>Branch Employees</span>
+            </h2>
+            <p className="text-xs text-slate-400 mt-1">
+              {user?.branch?.name || "Assigned Branch"} ({total} employees)
+            </p>
+          </div>
+          <Button variant="primary" size="sm" className="gap-1.5" onClick={openCreateModal}>
+            <Plus className="w-4 h-4" />
+            <span>Add Branch Employee</span>
+          </Button>
+        </div>
+
+        {toast && (
+          <ToastBanner type={toast.type} message={toast.message} onClose={() => setToast(null)} />
+        )}
+
+        {tempPasswordBanner && (
+          <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <KeyRound className="w-4 h-4 text-amber-400 shrink-0" />
+              <div>
+                <p className="font-semibold">Temporary Password Generated</p>
+                <p className="mt-0.5">
+                  Email: <code className="font-mono text-white">{tempPasswordBanner.email}</code> • Password:{" "}
+                  <code className="font-mono text-white bg-slate-900 px-1.5 py-0.5 rounded">
+                    {tempPasswordBanner.password}
+                  </code>
+                </p>
+              </div>
+            </div>
+            <Button variant="outline" size="sm" onClick={() => setTempPasswordBanner(null)}>
+              Dismiss
+            </Button>
+          </div>
+        )}
+
+        <Card className="p-4 flex flex-col sm:flex-row gap-3 items-center justify-between">
+          <div className="relative w-full sm:max-w-xs">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              placeholder="Search name, ID, email..."
+              value={search}
+              onChange={(e) => {
+                setPage(1);
+                setSearch(e.target.value);
+              }}
+              className="w-full pl-9 pr-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-brand-500"
+            />
+          </div>
+
+          <select
+            value={roleFilter}
+            onChange={(e) => {
+              setPage(1);
+              setRoleFilter(e.target.value);
+            }}
+            className="w-full sm:w-48 px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-xs text-slate-200 focus:outline-none focus:border-brand-500"
+          >
+            <option value="">All Branch Roles</option>
+            <option value="team_leader">Team Leader</option>
+            <option value="employee">Employee / Telecaller</option>
+          </select>
+        </Card>
+
+        <Card className="p-0 overflow-hidden">
+          {loading ? (
+            <div className="py-14 flex items-center justify-center gap-2 text-slate-400 text-xs">
+              <Loader2 className="w-4 h-4 animate-spin" />
+              <span>Loading branch employees...</span>
+            </div>
+          ) : employees.length === 0 ? (
+            <div className="py-14 text-center space-y-2">
+              <p className="text-sm font-semibold text-slate-300">No employees found</p>
+              <p className="text-xs text-slate-500">Add a Team Leader or Telecaller to your branch.</p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-800/60 text-slate-400 uppercase tracking-wider text-[10px]">
+                  <tr>
+                    <th className="p-3.5">Employee</th>
+                    <th className="p-3.5">Role & Designation</th>
+                    <th className="p-3.5">Joining Date</th>
+                    <th className="p-3.5">Status</th>
+                    <th className="p-3.5 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-800 text-slate-300">
+                  {employees.map((emp) => (
+                    <tr key={emp.id} className="hover:bg-slate-800/30">
+                      <td className="p-3.5">
+                        <p className="font-semibold text-white">{emp.name}</p>
+                        <p className="text-[11px] text-slate-400">
+                          <span className="font-mono text-brand-400">{emp.employee_code}</span> • {emp.email}
+                        </p>
+                      </td>
+                      <td className="p-3.5 space-y-1">
+                        <Badge variant={emp.role as any}>{emp.role}</Badge>
+                        <p className="text-[11px] text-slate-400">{emp.designation || "—"}</p>
+                      </td>
+                      <td className="p-3.5">{emp.joining_date || "—"}</td>
+                      <td className="p-3.5">
+                        <Badge variant={emp.status === "active" ? "success" : "danger"}>{emp.status}</Badge>
+                      </td>
+                      <td className="p-3.5 text-right">
+                        <div className="inline-flex items-center gap-1.5">
+                          <Button variant="ghost" size="sm" className="p-1.5" onClick={() => setViewingEmp(emp)}>
+                            <Eye className="w-3.5 h-3.5" />
+                          </Button>
+                          {emp.id !== user?.id && (
+                            <>
+                              <Button variant="ghost" size="sm" className="p-1.5" onClick={() => openEditModal(emp)}>
+                                <Edit className="w-3.5 h-3.5" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className={`p-1.5 ${emp.status === "active" ? "text-rose-400" : "text-emerald-400"}`}
+                                onClick={() => setConfirmTarget(emp)}
+                              >
+                                <Power className="w-3.5 h-3.5" />
+                              </Button>
+                            </>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {lastPage > 1 && (
+            <div className="p-3.5 border-t border-slate-800 flex items-center justify-between text-xs text-slate-400">
+              <span>
+                Page {page} of {lastPage}
+              </span>
+              <div className="flex gap-2">
+                <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
+                  Previous
+                </Button>
+                <Button variant="outline" size="sm" disabled={page >= lastPage} onClick={() => setPage((p) => p + 1)}>
+                  Next
+                </Button>
+              </div>
+            </div>
+          )}
+        </Card>
+
+        {modalOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+            <Card className="w-full max-w-lg space-y-4">
+              <h3 className="text-base font-bold text-white">
+                {editingEmp ? "Edit Branch Employee" : "Add Branch Employee"}
+              </h3>
+              <form onSubmit={handleSave} className="space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <Input
+                    label="Employee ID *"
+                    value={formData.employee_code}
+                    onChange={(e) => setFormData({ ...formData, employee_code: e.target.value.toUpperCase() })}
+                    required
+                  />
+                  <Input
+                    label="Full Name *"
+                    value={formData.name}
+                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                    required
+                  />
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <Input
+                    label="Email *"
+                    type="email"
+                    value={formData.email}
+                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                    required
+                  />
+                  <Input
+                    label="Phone"
+                    value={formData.phone}
+                    onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                  />
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300">
+                      Role *
+                    </label>
+                    <select
+                      value={formData.role}
+                      onChange={(e) => setFormData({ ...formData, role: e.target.value })}
+                      className="w-full px-3 py-2.5 bg-slate-900 border border-slate-700 rounded-lg text-sm text-slate-100"
+                    >
+                      <option value="employee">Employee / Telecaller</option>
+                      <option value="team_leader">Team Leader</option>
+                    </select>
+                  </div>
+                  <Input
+                    label="Designation"
+                    value={formData.designation}
+                    onChange={(e) => setFormData({ ...formData, designation: e.target.value })}
+                  />
+                  <Input
+                    label="Joining Date"
+                    type="date"
+                    value={formData.joining_date}
+                    onChange={(e) => setFormData({ ...formData, joining_date: e.target.value })}
+                  />
+                </div>
+                <div className="flex justify-end gap-2 pt-2">
+                  <Button type="button" variant="outline" size="sm" onClick={() => setModalOpen(false)}>
+                    Cancel
+                  </Button>
+                  <Button type="submit" variant="primary" size="sm" isLoading={saving}>
+                    {editingEmp ? "Save Changes" : "Create Employee"}
+                  </Button>
+                </div>
+              </form>
+            </Card>
+          </div>
+        )}
+
+        {viewingEmp && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+            <Card className="w-full max-w-md space-y-4">
+              <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+                <div>
+                  <h3 className="text-base font-bold text-white">{viewingEmp.name}</h3>
+                  <p className="text-xs font-mono text-brand-400">{viewingEmp.employee_code}</p>
+                </div>
+                <Badge variant={viewingEmp.status === "active" ? "success" : "danger"}>{viewingEmp.status}</Badge>
+              </div>
+              <div className="text-xs space-y-2 text-slate-300">
+                <p><span className="text-slate-400">Email:</span> {viewingEmp.email}</p>
+                <p><span className="text-slate-400">Phone:</span> {viewingEmp.phone || "—"}</p>
+                <p><span className="text-slate-400">Role:</span> {viewingEmp.role}</p>
+                <p><span className="text-slate-400">Designation:</span> {viewingEmp.designation || "—"}</p>
+                <p><span className="text-slate-400">Joining Date:</span> {viewingEmp.joining_date || "—"}</p>
+              </div>
+              <div className="flex justify-end pt-2">
+                <Button variant="outline" size="sm" onClick={() => setViewingEmp(null)}>
+                  Close
+                </Button>
+              </div>
+            </Card>
+          </div>
+        )}
+
+        <ConfirmDialog
+          open={!!confirmTarget}
+          title={confirmTarget?.status === "active" ? "Deactivate Employee?" : "Activate Employee?"}
+          description={`Confirm status change for ${confirmTarget?.name}.`}
+          confirmLabel={confirmTarget?.status === "active" ? "Deactivate" : "Activate"}
+          variant={confirmTarget?.status === "active" ? "danger" : "primary"}
+          isLoading={statusUpdating}
+          onConfirm={handleToggleStatus}
+          onCancel={() => setConfirmTarget(null)}
+        />
+      </div>
+    </ProtectedRoute>
+  );
+}

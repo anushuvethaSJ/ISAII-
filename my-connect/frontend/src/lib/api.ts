@@ -1,108 +1,45 @@
-import { ApiResponse, AuthResponse, LoginCredentials, User, UserRole } from "@/types/auth";
+import {
+  ApiResponse,
+  AuthResponse,
+  Branch,
+  CallRecord,
+  CrmOverview,
+  Customer,
+  EmployeeRecord,
+  Lead,
+  LeadActivity,
+  LoginCredentials,
+  NotificationRecord,
+  Organization,
+  PaginatedResponse,
+  TaskRecord,
+  TelephonySettings,
+  User,
+} from "@/types/auth";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000/api/v1";
 
-// Demo seeded accounts matching backend UserSeeder
-export const SEED_ACCOUNTS: Record<string, { user: User; password: string }> = {
-  "superadmin@myconnect.com": {
-    password: "Password@123",
-    user: {
-      id: 1,
-      name: "Rajesh Sharma",
-      email: "superadmin@myconnect.com",
-      phone: "+91 98200 11001",
-      employee_code: "EMP-SA-001",
-      role: "super_admin",
-      role_label: "Super Administrator",
-      status: "active",
-      branch: null,
-      dashboard_url: "/dashboard/super-admin",
-      last_login_at: new Date().toISOString(),
-    },
-  },
-  "branchadmin.mum@myconnect.com": {
-    password: "Password@123",
-    user: {
-      id: 2,
-      name: "Pooja Verma",
-      email: "branchadmin.mum@myconnect.com",
-      phone: "+91 98200 22002",
-      employee_code: "EMP-BA-010",
-      role: "branch_admin",
-      role_label: "Branch Administrator",
-      status: "active",
-      branch: {
-        id: 1,
-        name: "Mumbai Corporate Headquarters",
-        code: "BR-MUM-01",
-        city: "Mumbai",
-        state: "Maharashtra",
-      },
-      dashboard_url: "/dashboard/branch-admin",
-      last_login_at: new Date().toISOString(),
-    },
-  },
-  "teamleader.mum@myconnect.com": {
-    password: "Password@123",
-    user: {
-      id: 3,
-      name: "Amit Patel",
-      email: "teamleader.mum@myconnect.com",
-      phone: "+91 98200 33003",
-      employee_code: "EMP-TL-025",
-      role: "team_leader",
-      role_label: "Team Leader",
-      status: "active",
-      branch: {
-        id: 1,
-        name: "Mumbai Corporate Headquarters",
-        code: "BR-MUM-01",
-        city: "Mumbai",
-        state: "Maharashtra",
-      },
-      dashboard_url: "/dashboard/team-leader",
-      last_login_at: new Date().toISOString(),
-    },
-  },
-  "telecaller1.mum@myconnect.com": {
-    password: "Password@123",
-    user: {
-      id: 4,
-      name: "Sneha Iyer",
-      email: "telecaller1.mum@myconnect.com",
-      phone: "+91 98200 44004",
-      employee_code: "EMP-TC-101",
-      role: "employee",
-      role_label: "Employee / Telecaller",
-      status: "active",
-      branch: {
-        id: 1,
-        name: "Mumbai Corporate Headquarters",
-        code: "BR-MUM-01",
-        city: "Mumbai",
-        state: "Maharashtra",
-      },
-      dashboard_url: "/dashboard/employee",
-      last_login_at: new Date().toISOString(),
-    },
-  },
-  "inactive.user@myconnect.com": {
-    password: "Password@123",
-    user: {
-      id: 6,
-      name: "Inactive Test Account",
-      email: "inactive.user@myconnect.com",
-      phone: "+91 98000 00000",
-      employee_code: "EMP-INACT-999",
-      role: "employee",
-      role_label: "Employee",
-      status: "inactive",
-      branch: null,
-      dashboard_url: "/dashboard/employee",
-      last_login_at: new Date().toISOString(),
-    },
-  },
-};
+function extractErrorMessage(data: ApiResponse | null, fallback: string): string {
+  if (!data) return fallback;
+  if (data.errors) {
+    const firstKey = Object.keys(data.errors)[0];
+    if (firstKey && Array.isArray(data.errors[firstKey]) && data.errors[firstKey].length > 0) {
+      return data.errors[firstKey][0];
+    }
+  }
+  return data.message || fallback;
+}
+
+function buildQuery(params: Record<string, string | number | undefined | null>): string {
+  const qs = new URLSearchParams();
+  Object.entries(params).forEach(([key, value]) => {
+    if (value !== undefined && value !== null && String(value).trim() !== "") {
+      qs.set(key, String(value));
+    }
+  });
+  const str = qs.toString();
+  return str ? `?${str}` : "";
+}
 
 export class ApiClient {
   private static getToken(): string | null {
@@ -110,88 +47,478 @@ export class ApiClient {
     return localStorage.getItem("myconnect_token");
   }
 
-  static async login(credentials: LoginCredentials): Promise<AuthResponse> {
-    try {
-      const response = await fetch(`${API_BASE_URL}/auth/login`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-        },
-        body: JSON.stringify(credentials),
-      });
+  private static async request<T>(path: string, options: RequestInit = {}): Promise<T> {
+    const token = this.getToken();
+    const headers: Record<string, string> = {
+      Accept: "application/json",
+      ...(options.body ? { "Content-Type": "application/json" } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(options.headers as Record<string, string> | undefined),
+    };
 
-      const data: ApiResponse<AuthResponse> = await response.json();
+    const response = await fetch(`${API_BASE_URL}${path}`, {
+      ...options,
+      headers,
+    });
 
-      if (!response.ok || !data.success) {
-        throw new Error(data.message || "Authentication failed");
-      }
+    const data: ApiResponse<T> = await response.json().catch(() => ({
+      success: false,
+      message: "Invalid response from server.",
+    }));
 
-      return data.data!;
-    } catch (err: any) {
-      // Offline fallback: validate against seeded demo dataset
-      const seed = SEED_ACCOUNTS[credentials.email.toLowerCase()];
-      if (seed) {
-        if (seed.user.status !== "active") {
-          throw new Error("Your account has been deactivated or suspended. Please contact the Super Administrator.");
-        }
-        if (credentials.password === seed.password || credentials.password.length >= 6) {
-          const fakeToken = `sanctum_token_${seed.user.role}_${Date.now()}`;
-          return {
-            token: fakeToken,
-            token_type: "Bearer",
-            expires_at: new Date(Date.now() + 86400000).toISOString(),
-            user: seed.user,
-            abilities: ["*"],
-          };
-        }
-      }
-
-      throw new Error(err.message || "Invalid email or password");
+    if (!response.ok || !data.success) {
+      throw new Error(extractErrorMessage(data, `Request failed (${response.status}).`));
     }
+
+    return data.data as T;
+  }
+
+  static async login(credentials: LoginCredentials): Promise<AuthResponse> {
+    return this.request<AuthResponse>("/auth/login", {
+      method: "POST",
+      body: JSON.stringify(credentials),
+    });
   }
 
   static async me(): Promise<User> {
     const token = this.getToken();
-    if (!token) throw new Error("No authentication token present");
-
-    try {
-      const response = await fetch(`${API_BASE_URL}/auth/me`, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-          Accept: "application/json",
-        },
-      });
-
-      const data: ApiResponse<{ user: User }> = await response.json();
-      if (!response.ok || !data.success) {
-        throw new Error(data.message || "Session expired");
-      }
-      return data.data!.user;
-    } catch (err) {
-      // Read user cached in localStorage if backend unreachable
-      const cached = localStorage.getItem("myconnect_user");
-      if (cached) {
-        return JSON.parse(cached);
-      }
-      throw err;
+    if (!token) {
+      throw new Error("No authentication token present");
     }
+    const res = await this.request<{ user: User }>("/auth/me");
+    return res.user;
   }
 
   static async logout(): Promise<void> {
     const token = this.getToken();
-    if (token) {
-      try {
-        await fetch(`${API_BASE_URL}/auth/logout`, {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${token}`,
-            Accept: "application/json",
-          },
-        });
-      } catch {
-        // Ignore network failure on logout
-      }
+    if (!token) return;
+    await fetch(`${API_BASE_URL}/auth/logout`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: "application/json",
+      },
+    });
+  }
+
+  static async logoutAll(): Promise<void> {
+    await this.request<null>("/auth/logout-all", { method: "POST" });
+  }
+
+  static async changePassword(payload: {
+    current_password: string;
+    new_password: string;
+    new_password_confirmation: string;
+  }): Promise<void> {
+    await this.request<null>("/auth/password", {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    });
+  }
+
+  // Dashboard Overviews
+  static async getSuperAdminOverview(): Promise<{
+    total_organizations: number;
+    active_organizations: number;
+    total_branches: number;
+    active_branches: number;
+    total_employees: number;
+    active_employees: number;
+  }> {
+    return this.request("/super-admin/overview");
+  }
+
+  static async getBranchAdminOverview(): Promise<{
+    branch: Branch | null;
+    total_employees: number;
+    active_employees: number;
+    team_leaders_count: number;
+    telecallers_count: number;
+  }> {
+    return this.request("/branch-admin/overview");
+  }
+
+  // Organizations
+  static async getOrganizations(params: {
+    search?: string;
+    status?: string;
+    page?: number;
+    per_page?: number;
+  } = {}): Promise<PaginatedResponse<Organization>> {
+    return this.request(`/organizations${buildQuery(params)}`);
+  }
+
+  static async getOrganization(id: number): Promise<Organization> {
+    return this.request(`/organizations/${id}`);
+  }
+
+  static async createOrganization(payload: Partial<Organization>): Promise<Organization> {
+    return this.request("/organizations", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  }
+
+  static async updateOrganization(id: number, payload: Partial<Organization>): Promise<Organization> {
+    return this.request(`/organizations/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    });
+  }
+
+  static async updateOrganizationStatus(id: number, status: "active" | "inactive"): Promise<Organization> {
+    return this.request(`/organizations/${id}/status`, {
+      method: "PATCH",
+      body: JSON.stringify({ status }),
+    });
+  }
+
+  // Branches
+  static async getBranches(params: {
+    search?: string;
+    organization_id?: number | string;
+    status?: string;
+    page?: number;
+    per_page?: number;
+  } = {}): Promise<PaginatedResponse<Branch>> {
+    return this.request(`/branches${buildQuery(params)}`);
+  }
+
+  static async getBranch(id: number): Promise<Branch> {
+    return this.request(`/branches/${id}`);
+  }
+
+  static async createBranch(payload: Partial<Branch>): Promise<Branch> {
+    return this.request("/branches", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  }
+
+  static async updateBranch(id: number, payload: Partial<Branch>): Promise<Branch> {
+    return this.request(`/branches/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    });
+  }
+
+  static async updateBranchStatus(id: number, status: "active" | "inactive"): Promise<Branch> {
+    return this.request(`/branches/${id}/status`, {
+      method: "PATCH",
+      body: JSON.stringify({ status }),
+    });
+  }
+
+  // Employees
+  static async getEmployees(params: {
+    search?: string;
+    organization_id?: number | string;
+    branch_id?: number | string;
+    role?: string;
+    status?: string;
+    page?: number;
+    per_page?: number;
+  } = {}): Promise<PaginatedResponse<EmployeeRecord>> {
+    return this.request(`/employees${buildQuery(params)}`);
+  }
+
+  static async getEmployee(id: number): Promise<EmployeeRecord> {
+    return this.request(`/employees/${id}`);
+  }
+
+  static async createEmployee(payload: Record<string, any>): Promise<{
+    employee: EmployeeRecord;
+    temporary_password: string;
+    must_change_password: boolean;
+  }> {
+    return this.request("/employees", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  }
+
+  static async updateEmployee(id: number, payload: Record<string, any>): Promise<EmployeeRecord> {
+    return this.request(`/employees/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    });
+  }
+
+  static async updateEmployeeStatus(
+    id: number,
+    status: "active" | "inactive" | "suspended"
+  ): Promise<EmployeeRecord> {
+    return this.request(`/employees/${id}/status`, {
+      method: "PATCH",
+      body: JSON.stringify({ status }),
+    });
+  }
+
+  // CRM, Customers & Leads (Part 3)
+  static async getCrmOverview(): Promise<CrmOverview> {
+    return this.request("/crm/overview");
+  }
+
+  static async getCustomers(params: {
+    search?: string;
+    organization_id?: number | string;
+    branch_id?: number | string;
+    status?: string;
+    page?: number;
+    per_page?: number;
+  } = {}): Promise<PaginatedResponse<Customer>> {
+    return this.request(`/customers${buildQuery(params)}`);
+  }
+
+  static async checkCustomerDuplicates(payload: {
+    organization_id?: number;
+    phone?: string;
+    alternate_phone?: string;
+    email?: string;
+    ignore_customer_id?: number;
+  }): Promise<{ has_duplicates: boolean; duplicates: Customer[] }> {
+    return this.request("/customers/check-duplicates", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  }
+
+  static async createCustomer(payload: Record<string, any>): Promise<Customer> {
+    const token = this.getToken();
+    const response = await fetch(`${API_BASE_URL}/customers`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify(payload),
+    });
+
+    const data: ApiResponse<any> = await response.json().catch(() => ({
+      success: false,
+      message: "Invalid response from server.",
+    }));
+
+    if (response.status === 409 && data.code === "DUPLICATE_CUSTOMER") {
+      const err: any = new Error(data.message);
+      err.code = "DUPLICATE_CUSTOMER";
+      err.duplicates = data.data?.duplicates || [];
+      throw err;
     }
+
+    if (!response.ok || !data.success) {
+      throw new Error(extractErrorMessage(data, `Request failed (${response.status}).`));
+    }
+
+    return data.data as Customer;
+  }
+
+  static async getCustomer(id: number): Promise<Customer> {
+    return this.request(`/customers/${id}`);
+  }
+
+  static async updateCustomer(id: number, payload: Record<string, any>): Promise<Customer> {
+    return this.request(`/customers/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    });
+  }
+
+  static async updateCustomerStatus(id: number, status: "active" | "inactive"): Promise<Customer> {
+    return this.request(`/customers/${id}/status`, {
+      method: "PATCH",
+      body: JSON.stringify({ status }),
+    });
+  }
+
+  static async getLeads(params: {
+    search?: string;
+    organization_id?: number | string;
+    branch_id?: number | string;
+    status?: string;
+    source?: string;
+    priority?: string;
+    assigned_to?: string | number;
+    page?: number;
+    per_page?: number;
+  } = {}): Promise<PaginatedResponse<Lead>> {
+    return this.request(`/leads${buildQuery(params)}`);
+  }
+
+  static async createLead(payload: Record<string, any>): Promise<Lead> {
+    return this.request("/leads", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  }
+
+  static async getLead(id: number): Promise<Lead> {
+    return this.request(`/leads/${id}`);
+  }
+
+  static async updateLead(id: number, payload: Record<string, any>): Promise<Lead> {
+    return this.request(`/leads/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    });
+  }
+
+  static async deleteLead(id: number): Promise<void> {
+    await this.request<null>(`/leads/${id}`, { method: "DELETE" });
+  }
+
+  static async assignLead(id: number, assigned_to: number, reason?: string): Promise<Lead> {
+    return this.request(`/leads/${id}/assign`, {
+      method: "POST",
+      body: JSON.stringify({ assigned_to, reason }),
+    });
+  }
+
+  static async bulkAssignLeads(
+    lead_ids: number[],
+    assigned_to: number,
+    reason?: string
+  ): Promise<{ assigned_count: number }> {
+    return this.request("/leads/bulk-assign", {
+      method: "POST",
+      body: JSON.stringify({ lead_ids, assigned_to, reason }),
+    });
+  }
+
+  static async transferLead(id: number, assigned_to: number, reason: string): Promise<Lead> {
+    return this.request(`/leads/${id}/transfer`, {
+      method: "POST",
+      body: JSON.stringify({ assigned_to, reason }),
+    });
+  }
+
+  static async addLeadActivity(
+    id: number,
+    payload: { activity_type?: string; description: string; next_follow_up_at?: string }
+  ): Promise<LeadActivity> {
+    return this.request(`/leads/${id}/activities`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  }
+
+  // Cloud Telephony & Call Management (Part 4)
+  static async getTelephonySettings(): Promise<TelephonySettings> {
+    return this.request("/telephony/settings");
+  }
+
+  static async updateTelephonySettings(payload: {
+    provider: "exotel" | "plivo";
+    incoming_virtual_number?: string;
+    outgoing_virtual_number?: string;
+    is_active?: boolean;
+  }): Promise<TelephonySettings> {
+    return this.request("/telephony/settings", {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    });
+  }
+
+  static async getCalls(params: {
+    search?: string;
+    direction?: string;
+    status?: string;
+    lead_id?: number | string;
+    page?: number;
+    per_page?: number;
+  } = {}): Promise<PaginatedResponse<CallRecord>> {
+    return this.request(`/calls${buildQuery(params)}`);
+  }
+
+  static async initiateOutboundCall(payload: {
+    lead_id: number;
+    agent_phone?: string;
+  }): Promise<CallRecord> {
+    return this.request("/calls/outbound", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  }
+
+  static async updateCallNotes(
+    id: number,
+    payload: { disposition?: string; notes?: string; next_follow_up_at?: string }
+  ): Promise<CallRecord> {
+    return this.request(`/calls/${id}/notes`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    });
+  }
+
+  static async syncCallRecording(id: number): Promise<CallRecord> {
+    return this.request(`/calls/${id}/recording/sync`, { method: "POST" });
+  }
+
+  static async fetchRecordingBlobUrl(id: number): Promise<string> {
+    const token = this.getToken();
+    const response = await fetch(`${API_BASE_URL}/calls/${id}/recording/stream`, {
+      headers: {
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+    });
+    if (!response.ok) {
+      throw new Error(`Unable to stream recording (${response.status}).`);
+    }
+    const blob = await response.blob();
+    return URL.createObjectURL(blob);
+  }
+
+  static async hangupCall(id: number): Promise<CallRecord> {
+    return this.request(`/calls/${id}/hangup`, { method: "POST" });
+  }
+
+  // Follow-ups, Tasks & Notifications (Part 6)
+  static async getTasks(params: {
+    search?: string;
+    status?: string;
+    type?: string;
+    priority?: string;
+    due_filter?: string;
+    page?: number;
+    per_page?: number;
+  } = {}): Promise<PaginatedResponse<TaskRecord>> {
+    return this.request(`/tasks${buildQuery(params)}`);
+  }
+
+  static async createTask(payload: Record<string, any>): Promise<TaskRecord> {
+    return this.request("/tasks", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  }
+
+  static async updateTaskStatus(
+    id: number,
+    status: "pending" | "in_progress" | "completed" | "overdue" | "cancelled"
+  ): Promise<TaskRecord> {
+    return this.request(`/tasks/${id}/status`, {
+      method: "PATCH",
+      body: JSON.stringify({ status }),
+    });
+  }
+
+  static async processTaskReminders(): Promise<{ reminders_dispatched: number }> {
+    return this.request("/tasks/process-reminders", { method: "POST" });
+  }
+
+  static async getNotifications(page = 1): Promise<{
+    notifications: PaginatedResponse<NotificationRecord>;
+    unread_count: number;
+  }> {
+    return this.request(`/notifications?page=${page}`);
+  }
+
+  static async markNotificationRead(id: number): Promise<NotificationRecord> {
+    return this.request(`/notifications/${id}/read`, { method: "PATCH" });
+  }
+
+  static async markAllNotificationsRead(): Promise<void> {
+    await this.request<null>("/notifications/read-all", { method: "POST" });
   }
 }

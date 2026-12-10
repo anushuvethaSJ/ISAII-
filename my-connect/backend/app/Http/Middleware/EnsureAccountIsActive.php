@@ -26,6 +26,16 @@ class EnsureAccountIsActive
             ], Response::HTTP_FORBIDDEN);
         }
 
+        if ($user && !$user->isSuperAdmin() && $user->organization && !$user->organization->isActive()) {
+            $user->currentAccessToken()?->delete();
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Your organization has been deactivated. Operations are restricted.',
+                'code' => 'ORGANIZATION_INACTIVE',
+            ], Response::HTTP_FORBIDDEN);
+        }
+
         return $next($request);
     }
 }

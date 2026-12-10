@@ -31,19 +31,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const storedToken = localStorage.getItem("myconnect_token");
         const storedUser = localStorage.getItem("myconnect_user");
 
-        if (storedToken && storedUser) {
+        if (storedToken) {
           setToken(storedToken);
-          setUser(JSON.parse(storedUser));
+          if (storedUser) {
+            setUser(JSON.parse(storedUser));
+          }
 
-          // Background revalidation
-          ApiClient.me()
-            .then((freshUser) => {
-              setUser(freshUser);
-              localStorage.setItem("myconnect_user", JSON.stringify(freshUser));
-            })
-            .catch(() => {
-              // Token might be invalid or offline
-            });
+          try {
+            const freshUser = await ApiClient.me();
+            setUser(freshUser);
+            localStorage.setItem("myconnect_user", JSON.stringify(freshUser));
+          } catch {
+            // Token invalid, expired, or account deactivated -> clear session
+            setUser(null);
+            setToken(null);
+            localStorage.removeItem("myconnect_token");
+            localStorage.removeItem("myconnect_user");
+          }
         }
       } catch (err) {
         console.error("Auth rehydration error:", err);

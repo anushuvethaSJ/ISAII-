@@ -19,6 +19,7 @@ class ProfileController extends BaseApiController
 
         $user->forceFill([
             'password' => Hash::make($request->input('new_password')),
+            'must_change_password' => false,
         ])->save();
 
         // Optionally revoke other tokens to invalidate old sessions

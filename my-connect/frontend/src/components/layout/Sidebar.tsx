@@ -1,20 +1,27 @@
 "use client";
 
 import React from "react";
-import Link from "next/navigation";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import {
   LayoutDashboard,
   Building2,
+  Building,
   Users,
   PhoneCall,
   Contact2,
-  ShieldAlert,
-  Settings,
   History,
-  Lock,
+  UserCircle,
+  ShieldCheck,
 } from "lucide-react";
+
+interface NavItem {
+  name: string;
+  href: string;
+  icon: React.ComponentType<{ className?: string }>;
+  tag?: string;
+}
 
 export function Sidebar() {
   const { user } = useAuth();
@@ -22,39 +29,53 @@ export function Sidebar() {
 
   if (!user) return null;
 
-  // Role-specific navigation items
-  const getNavItems = () => {
+  const getNavItems = (): NavItem[] => {
     switch (user.role) {
       case "super_admin":
         return [
           { name: "Executive Overview", href: "/dashboard/super-admin", icon: LayoutDashboard },
-          { name: "Branch Management", href: "#branches", icon: Building2, tag: "Part 2" },
-          { name: "All Personnel (RBAC)", href: "#personnel", icon: Users, tag: "Part 2" },
-          { name: "Global Leads Hub", href: "#leads", icon: Contact2, tag: "Part 3" },
-          { name: "Telephony Integration", href: "#telephony", icon: PhoneCall, tag: "Part 4" },
-          { name: "Audit & Security Logs", href: "#logs", icon: History, tag: "Part 8" },
+          { name: "Organizations", href: "/dashboard/super-admin/organizations", icon: Building },
+          { name: "Branch Management", href: "/dashboard/super-admin/branches", icon: Building2 },
+          { name: "Employee Directory", href: "/dashboard/super-admin/employees", icon: Users },
+          { name: "My Profile & Security", href: "/dashboard/profile", icon: UserCircle },
+          { name: "CRM Overview", href: "/dashboard/crm", icon: Contact2 },
+          { name: "Customers", href: "/dashboard/crm/customers", icon: Users },
+          { name: "Leads & Pipeline", href: "/dashboard/crm/leads", icon: History },
+          { name: "Follow-ups & Tasks", href: "/dashboard/tasks", icon: History },
+          { name: "Call History", href: "/dashboard/calls", icon: PhoneCall },
+          { name: "Telephony Settings", href: "/dashboard/super-admin/telephony", icon: ShieldCheck },
         ];
       case "branch_admin":
         return [
           { name: "Branch Overview", href: "/dashboard/branch-admin", icon: LayoutDashboard },
-          { name: "Branch Telecallers", href: "#team", icon: Users, tag: "Part 2" },
-          { name: "Branch Leads Pool", href: "#leads", icon: Contact2, tag: "Part 3" },
-          { name: "Call Monitoring & CDR", href: "#cdr", icon: PhoneCall, tag: "Part 5" },
+          { name: "Branch Employees", href: "/dashboard/branch-admin/employees", icon: Users },
+          { name: "CRM Overview", href: "/dashboard/crm", icon: Contact2 },
+          { name: "Customers", href: "/dashboard/crm/customers", icon: Users },
+          { name: "Leads & Pipeline", href: "/dashboard/crm/leads", icon: History },
+          { name: "Follow-ups & Tasks", href: "/dashboard/tasks", icon: History },
+          { name: "Call History", href: "/dashboard/calls", icon: PhoneCall },
+          { name: "My Profile & Security", href: "/dashboard/profile", icon: UserCircle },
         ];
       case "team_leader":
         return [
           { name: "Team Overview", href: "/dashboard/team-leader", icon: LayoutDashboard },
-          { name: "Agent Live Status", href: "#agents", icon: Users, tag: "Part 2" },
-          { name: "Lead Distribution", href: "#distribution", icon: Contact2, tag: "Part 3" },
-          { name: "Call Barging & Whisper", href: "#barging", icon: PhoneCall, tag: "Part 5" },
+          { name: "CRM Overview", href: "/dashboard/crm", icon: Contact2 },
+          { name: "Customers", href: "/dashboard/crm/customers", icon: Users },
+          { name: "Leads & Pipeline", href: "/dashboard/crm/leads", icon: History },
+          { name: "Follow-ups & Tasks", href: "/dashboard/tasks", icon: History },
+          { name: "Call History", href: "/dashboard/calls", icon: PhoneCall },
+          { name: "My Profile & Security", href: "/dashboard/profile", icon: UserCircle },
         ];
       case "employee":
       default:
         return [
           { name: "My Workspace", href: "/dashboard/employee", icon: LayoutDashboard },
-          { name: "Assigned Leads", href: "#leads", icon: Contact2, tag: "Part 3" },
-          { name: "Click-to-Call Dialer", href: "#dialer", icon: PhoneCall, tag: "Part 4" },
-          { name: "My Call History", href: "#history", icon: History, tag: "Part 5" },
+          { name: "CRM Overview", href: "/dashboard/crm", icon: Contact2 },
+          { name: "Customers", href: "/dashboard/crm/customers", icon: Users },
+          { name: "My Assigned Leads", href: "/dashboard/crm/leads", icon: History },
+          { name: "My Follow-ups & Tasks", href: "/dashboard/tasks", icon: History },
+          { name: "My Call History", href: "/dashboard/calls", icon: PhoneCall },
+          { name: "My Profile & Security", href: "/dashboard/profile", icon: UserCircle },
         ];
     }
   };
@@ -71,9 +92,37 @@ export function Sidebar() {
           <nav className="space-y-1">
             {navItems.map((item) => {
               const Icon = item.icon;
-              const isActive = pathname === item.href;
+              const isFuture = item.href.startsWith("#");
+              const isActive =
+                !isFuture &&
+                (pathname === item.href ||
+                  (item.href !== "/dashboard/super-admin" &&
+                    item.href !== "/dashboard/branch-admin" &&
+                    item.href !== "/dashboard/team-leader" &&
+                    item.href !== "/dashboard/employee" &&
+                    pathname.startsWith(item.href)));
+
+              if (isFuture) {
+                return (
+                  <div
+                    key={item.name}
+                    className="flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium text-slate-500 cursor-not-allowed opacity-70"
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <Icon className="w-4 h-4 text-slate-500" />
+                      <span>{item.name}</span>
+                    </div>
+                    {item.tag && (
+                      <span className="text-[9px] font-semibold text-slate-500 bg-slate-800 px-1.5 py-0.5 rounded">
+                        {item.tag}
+                      </span>
+                    )}
+                  </div>
+                );
+              }
+
               return (
-                <a
+                <Link
                   key={item.name}
                   href={item.href}
                   className={`flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
@@ -83,15 +132,10 @@ export function Sidebar() {
                   }`}
                 >
                   <div className="flex items-center gap-2.5">
-                    <Icon className="w-4 h-4 text-slate-400" />
+                    <Icon className="w-4 h-4" />
                     <span>{item.name}</span>
                   </div>
-                  {item.tag && (
-                    <span className="text-[9px] font-semibold text-slate-500 bg-slate-800 px-1.5 py-0.5 rounded">
-                      {item.tag}
-                    </span>
-                  )}
-                </a>
+                </Link>
               );
             })}
           </nav>
@@ -99,11 +143,11 @@ export function Sidebar() {
 
         <div className="p-3 bg-slate-800/40 rounded-xl border border-slate-800">
           <div className="flex items-center gap-2 text-xs font-semibold text-slate-300 mb-1">
-            <Lock className="w-3.5 h-3.5 text-brand-400" />
-            <span>Part 1 Scope</span>
+            <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+            <span>Part 2 Active</span>
           </div>
           <p className="text-[11px] text-slate-400 leading-relaxed">
-            Foundation, architecture, multi-role RBAC, and Sanctum auth are active. Future module slots are prepared.
+            Organization, Branch & Employee management with strict server-side RBAC isolation.
           </p>
         </div>
       </div>

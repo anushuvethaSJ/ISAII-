@@ -42,8 +42,11 @@ class UserSeeder extends Seeder
                 'email' => 'branchadmin.mum@myconnect.com',
                 'phone' => '+91 98200 22002',
                 'employee_code' => 'EMP-BA-010',
+                'designation' => 'Branch Manager',
+                'joining_date' => '2025-01-15',
                 'role' => UserRole::BRANCH_ADMIN,
                 'status' => UserStatus::ACTIVE,
+                'organization_id' => $mumbaiBranch?->organization_id,
                 'branch_id' => $mumbaiBranch?->id,
                 'password' => $defaultPassword,
                 'email_verified_at' => now(),
@@ -55,8 +58,11 @@ class UserSeeder extends Seeder
                 'email' => 'teamleader.mum@myconnect.com',
                 'phone' => '+91 98200 33003',
                 'employee_code' => 'EMP-TL-025',
+                'designation' => 'Senior Team Leader',
+                'joining_date' => '2025-03-01',
                 'role' => UserRole::TEAM_LEADER,
                 'status' => UserStatus::ACTIVE,
+                'organization_id' => $mumbaiBranch?->organization_id,
                 'branch_id' => $mumbaiBranch?->id,
                 'password' => $defaultPassword,
                 'email_verified_at' => now(),
@@ -68,8 +74,11 @@ class UserSeeder extends Seeder
                 'email' => 'telecaller1.mum@myconnect.com',
                 'phone' => '+91 98200 44004',
                 'employee_code' => 'EMP-TC-101',
+                'designation' => 'Telecaller Executive',
+                'joining_date' => '2025-06-10',
                 'role' => UserRole::EMPLOYEE,
                 'status' => UserStatus::ACTIVE,
+                'organization_id' => $mumbaiBranch?->organization_id,
                 'branch_id' => $mumbaiBranch?->id,
                 'password' => $defaultPassword,
                 'email_verified_at' => now(),
@@ -81,8 +90,11 @@ class UserSeeder extends Seeder
                 'email' => 'telecaller.del@myconnect.com',
                 'phone' => '+91 98100 55005',
                 'employee_code' => 'EMP-TC-201',
+                'designation' => 'Telecaller Executive',
+                'joining_date' => '2025-07-01',
                 'role' => UserRole::EMPLOYEE,
                 'status' => UserStatus::ACTIVE,
+                'organization_id' => $delhiBranch?->organization_id,
                 'branch_id' => $delhiBranch?->id,
                 'password' => $defaultPassword,
                 'email_verified_at' => now(),
@@ -94,8 +106,11 @@ class UserSeeder extends Seeder
                 'email' => 'inactive.user@myconnect.com',
                 'phone' => '+91 98000 00000',
                 'employee_code' => 'EMP-INACT-999',
+                'designation' => 'Telecaller Executive',
+                'joining_date' => '2025-02-01',
                 'role' => UserRole::EMPLOYEE,
                 'status' => UserStatus::INACTIVE,
+                'organization_id' => $mumbaiBranch?->organization_id,
                 'branch_id' => $mumbaiBranch?->id,
                 'password' => $defaultPassword,
                 'email_verified_at' => now(),
@@ -104,6 +119,12 @@ class UserSeeder extends Seeder
 
         foreach ($users as $userData) {
             User::updateOrCreate(['email' => $userData['email']], $userData);
+        }
+
+        // Assign Mumbai Branch Manager
+        $mumbaiAdmin = User::where('email', 'branchadmin.mum@myconnect.com')->first();
+        if ($mumbaiBranch && $mumbaiAdmin) {
+            $mumbaiBranch->update(['branch_manager_id' => $mumbaiAdmin->id]);
         }
     }
 }

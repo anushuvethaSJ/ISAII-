@@ -103,7 +103,7 @@ class AuthController extends BaseApiController
      */
     public function me(Request $request): JsonResponse
     {
-        $user = $request->user()->load('branch');
+        $user = $request->user()->load(['branch', 'organization']);
 
         return $this->sendResponse(
             data: [
@@ -113,9 +113,18 @@ class AuthController extends BaseApiController
                     'email' => $user->email,
                     'phone' => $user->phone,
                     'employee_code' => $user->employee_code,
+                    'designation' => $user->designation,
+                    'joining_date' => $user->joining_date?->format('Y-m-d'),
+                    'must_change_password' => (bool) $user->must_change_password,
                     'role' => $user->role->value,
                     'role_label' => $user->role->label(),
                     'status' => $user->status->value,
+                    'organization' => $user->organization ? [
+                        'id' => $user->organization->id,
+                        'organization_name' => $user->organization->organization_name,
+                        'organization_code' => $user->organization->organization_code,
+                        'status' => $user->organization->status,
+                    ] : null,
                     'branch' => $user->branch ? [
                         'id' => $user->branch->id,
                         'name' => $user->branch->name,

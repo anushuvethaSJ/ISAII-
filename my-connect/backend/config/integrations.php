@@ -10,6 +10,9 @@ return [
     */
     'telephony' => [
         'default' => env('TELEPHONY_PROVIDER', 'exotel'),
+        'incoming_virtual_number' => env('TELEPHONY_INCOMING_VIRTUAL_NUMBER'),
+        'outgoing_virtual_number' => env('TELEPHONY_OUTGOING_VIRTUAL_NUMBER'),
+        'webhook_secret' => env('TELEPHONY_WEBHOOK_SECRET'),
 
         'providers' => [
             'exotel' => [
