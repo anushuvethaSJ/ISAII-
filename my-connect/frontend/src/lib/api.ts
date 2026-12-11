@@ -521,4 +521,150 @@ export class ApiClient {
   static async markAllNotificationsRead(): Promise<void> {
     await this.request<null>("/notifications/read-all", { method: "POST" });
   }
+
+  // Reports, Analytics & Performance Management (Part 7)
+  static async getAnalyticsOverview(params: Record<string, any> = {}): Promise<any> {
+    return this.request(`/analytics/overview${buildQuery(params)}`);
+  }
+
+  static async getEmployeeAnalytics(params: Record<string, any> = {}): Promise<any> {
+    return this.request(`/analytics/employees${buildQuery(params)}`);
+  }
+
+  static async getTeamAnalytics(params: Record<string, any> = {}): Promise<any> {
+    return this.request(`/analytics/teams${buildQuery(params)}`);
+  }
+
+  static async getBranchAnalytics(params: Record<string, any> = {}): Promise<any> {
+    return this.request(`/analytics/branches${buildQuery(params)}`);
+  }
+
+  static async getLeadAnalytics(params: Record<string, any> = {}): Promise<any> {
+    return this.request(`/analytics/leads${buildQuery(params)}`);
+  }
+
+  static async getCallAnalytics(params: Record<string, any> = {}): Promise<any> {
+    return this.request(`/analytics/calls${buildQuery(params)}`);
+  }
+
+  static async getFollowUpAnalytics(params: Record<string, any> = {}): Promise<any> {
+    return this.request(`/analytics/follow-ups${buildQuery(params)}`);
+  }
+
+  static async createEmployeeTarget(payload: {
+    employee_id: number;
+    period_start: string;
+    period_end: string;
+    target_calls: number;
+    target_conversions: number;
+  }): Promise<any> {
+    return this.request("/analytics/targets", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  }
+
+  static async downloadReportExport(
+    reportType: string,
+    format: "pdf" | "xlsx",
+    params: Record<string, any> = {}
+  ): Promise<{ blob: Blob; filename: string }> {
+    const token = this.getToken();
+    const qs = buildQuery({ ...params, format });
+    const response = await fetch(`${API_BASE_URL}/analytics/exports/${reportType}${qs}`, {
+      headers: {
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+    });
+    if (!response.ok) {
+      const errData = await response.json().catch(() => null);
+      throw new Error(errData?.message || `Export failed (${response.status}).`);
+    }
+    const blob = await response.blob();
+    return {
+      blob,
+      filename: `myconnect-${reportType}.${format}`,
+    };
+  }
+
+  // Call Quality Assurance & Agent Coaching (Part 8)
+  static async getQualityOverview(params: Record<string, any> = {}): Promise<any> {
+    return this.request(`/quality/overview${buildQuery(params)}`);
+  }
+
+  static async getQualityReviews(params: Record<string, any> = {}): Promise<any> {
+    return this.request(`/quality/reviews${buildQuery(params)}`);
+  }
+
+  static async getQualityEvaluations(params: Record<string, any> = {}): Promise<any> {
+    return this.request(`/quality/evaluations${buildQuery(params)}`);
+  }
+
+  static async getMyEvaluations(page = 1): Promise<any> {
+    return this.request(`/quality/my-evaluations?page=${page}`);
+  }
+
+  static async createEvaluation(payload: Record<string, any>): Promise<any> {
+    return this.request("/quality/evaluations", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  }
+
+  static async getScorecards(activeOnly = false): Promise<any[]> {
+    return this.request(`/quality/scorecards${activeOnly ? "?active_only=1" : ""}`);
+  }
+
+  static async createScorecard(payload: Record<string, any>): Promise<any> {
+    return this.request("/quality/scorecards", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  }
+
+  static async updateScorecard(id: number, payload: Record<string, any>): Promise<any> {
+    return this.request(`/quality/scorecards/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    });
+  }
+
+  static async submitDispute(evaluationId: number, reason: string): Promise<any> {
+    return this.request(`/quality/evaluations/${evaluationId}/disputes`, {
+      method: "POST",
+      body: JSON.stringify({ reason }),
+    });
+  }
+
+  static async getDisputes(params: Record<string, any> = {}): Promise<any> {
+    return this.request(`/quality/disputes${buildQuery(params)}`);
+  }
+
+  static async resolveDispute(
+    id: number,
+    payload: { status: string; resolution_comments: string }
+  ): Promise<any> {
+    return this.request(`/quality/disputes/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    });
+  }
+
+  static async getCoachingSessions(params: Record<string, any> = {}): Promise<any> {
+    return this.request(`/coaching${buildQuery(params)}`);
+  }
+
+  static async createCoachingSession(payload: Record<string, any>): Promise<any> {
+    return this.request("/coaching", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  }
+
+  static async updateCoachingSession(id: number, payload: Record<string, any>): Promise<any> {
+    return this.request(`/coaching/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    });
+  }
 }

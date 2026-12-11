@@ -4,6 +4,7 @@ vendor/
 
 # Build & Cache
 .next/
+.next-dev/
 out/
 build/
 dist/
@@ -20,3 +21,7 @@ npm-debug.log*
 .DS_Store
 Thumbs.db
 .phpunit.result.cache
+
+# Local database files
+/my-connect/backend/database/database.sqlite
+/my-connect/backend/database/database.sqlite-*

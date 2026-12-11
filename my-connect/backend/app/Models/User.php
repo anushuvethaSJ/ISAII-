@@ -23,6 +23,7 @@ class User extends Authenticatable
     protected $fillable = [
         'organization_id',
         'branch_id',
+        'team_leader_id',
         'name',
         'email',
         'phone',
@@ -80,6 +81,22 @@ class User extends Authenticatable
     public function branch(): BelongsTo
     {
         return $this->belongsTo(Branch::class);
+    }
+
+    /**
+     * Assigned Team Leader (if employee belongs to a team).
+     */
+    public function teamLeader(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'team_leader_id');
+    }
+
+    /**
+     * Team members reporting to this Team Leader.
+     */
+    public function teamMembers(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(User::class, 'team_leader_id');
     }
 
     /**

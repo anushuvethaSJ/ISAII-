@@ -15,6 +15,7 @@ class DatabaseSeeder extends Seeder
             OrganizationSeeder::class,
             BranchSeeder::class,
             UserSeeder::class,
+            QualityScorecardSeeder::class,
         ]);
     }
 }

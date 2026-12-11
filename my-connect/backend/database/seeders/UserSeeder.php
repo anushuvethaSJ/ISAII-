@@ -121,10 +121,16 @@ class UserSeeder extends Seeder
             User::updateOrCreate(['email' => $userData['email']], $userData);
         }
 
-        // Assign Mumbai Branch Manager
+        // Assign Mumbai Branch Manager & link Mumbai Telecaller to Mumbai Team Leader
         $mumbaiAdmin = User::where('email', 'branchadmin.mum@myconnect.com')->first();
         if ($mumbaiBranch && $mumbaiAdmin) {
             $mumbaiBranch->update(['branch_manager_id' => $mumbaiAdmin->id]);
+        }
+
+        $mumbaiTL = User::where('email', 'teamleader.mum@myconnect.com')->first();
+        if ($mumbaiTL) {
+            User::where('email', 'telecaller1.mum@myconnect.com')
+                ->update(['team_leader_id' => $mumbaiTL->id]);
         }
     }
 }

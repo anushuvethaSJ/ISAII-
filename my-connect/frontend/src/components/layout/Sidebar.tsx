@@ -14,6 +14,8 @@ import {
   History,
   UserCircle,
   ShieldCheck,
+  BarChart3,
+  Award,
 } from "lucide-react";
 
 interface NavItem {
@@ -43,6 +45,9 @@ export function Sidebar() {
           { name: "Leads & Pipeline", href: "/dashboard/crm/leads", icon: History },
           { name: "Follow-ups & Tasks", href: "/dashboard/tasks", icon: History },
           { name: "Call History", href: "/dashboard/calls", icon: PhoneCall },
+          { name: "Reports & Analytics", href: "/dashboard/analytics", icon: BarChart3 },
+          { name: "Quality Assurance", href: "/dashboard/quality", icon: Award },
+          { name: "Agent Coaching", href: "/dashboard/coaching", icon: Users },
           { name: "Telephony Settings", href: "/dashboard/super-admin/telephony", icon: ShieldCheck },
         ];
       case "branch_admin":
@@ -54,6 +59,9 @@ export function Sidebar() {
           { name: "Leads & Pipeline", href: "/dashboard/crm/leads", icon: History },
           { name: "Follow-ups & Tasks", href: "/dashboard/tasks", icon: History },
           { name: "Call History", href: "/dashboard/calls", icon: PhoneCall },
+          { name: "Reports & Analytics", href: "/dashboard/analytics", icon: BarChart3 },
+          { name: "Quality Assurance", href: "/dashboard/quality", icon: Award },
+          { name: "Agent Coaching", href: "/dashboard/coaching", icon: Users },
           { name: "My Profile & Security", href: "/dashboard/profile", icon: UserCircle },
         ];
       case "team_leader":
@@ -64,6 +72,9 @@ export function Sidebar() {
           { name: "Leads & Pipeline", href: "/dashboard/crm/leads", icon: History },
           { name: "Follow-ups & Tasks", href: "/dashboard/tasks", icon: History },
           { name: "Call History", href: "/dashboard/calls", icon: PhoneCall },
+          { name: "Reports & Analytics", href: "/dashboard/analytics", icon: BarChart3 },
+          { name: "Quality Assurance", href: "/dashboard/quality", icon: Award },
+          { name: "Team Coaching", href: "/dashboard/coaching", icon: Users },
           { name: "My Profile & Security", href: "/dashboard/profile", icon: UserCircle },
         ];
       case "employee":
@@ -75,6 +86,9 @@ export function Sidebar() {
           { name: "My Assigned Leads", href: "/dashboard/crm/leads", icon: History },
           { name: "My Follow-ups & Tasks", href: "/dashboard/tasks", icon: History },
           { name: "My Call History", href: "/dashboard/calls", icon: PhoneCall },
+          { name: "My Performance", href: "/dashboard/analytics", icon: BarChart3 },
+          { name: "My QA Feedback", href: "/dashboard/quality/feedback", icon: Award },
+          { name: "My Coaching", href: "/dashboard/coaching", icon: Users },
           { name: "My Profile & Security", href: "/dashboard/profile", icon: UserCircle },
         ];
     }

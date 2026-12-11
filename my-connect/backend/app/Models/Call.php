@@ -85,4 +85,9 @@ class Call extends Model
     {
         return $this->belongsTo(Lead::class);
     }
+
+    public function evaluations(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(CallEvaluation::class, 'call_id')->orderByDesc('id');
+    }
 }

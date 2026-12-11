@@ -1,14 +1,17 @@
 <?php
 
+use App\Http\Controllers\Api\AnalyticsController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BranchController;
 use App\Http\Controllers\Api\CallController;
+use App\Http\Controllers\Api\CoachingController;
 use App\Http\Controllers\Api\CustomerController;
 use App\Http\Controllers\Api\EmployeeController;
 use App\Http\Controllers\Api\LeadController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\OrganizationController;
 use App\Http\Controllers\Api\ProfileController;
+use App\Http\Controllers\Api\QualityController;
 use App\Http\Controllers\Api\TaskController;
 use App\Http\Controllers\Api\TelephonySettingController;
 use App\Http\Controllers\Api\TelephonyWebhookController;
@@ -222,6 +225,45 @@ Route::prefix('v1')->group(function () {
             Route::get('/', [NotificationController::class, 'index']);
             Route::post('/read-all', [NotificationController::class, 'markAllAsRead']);
             Route::patch('/{id}/read', [NotificationController::class, 'markAsRead']);
+        });
+
+        // -------------------------------------------------------------
+        // PART 7: REPORTS, ANALYTICS & PERFORMANCE MANAGEMENT APIS
+        // -------------------------------------------------------------
+        Route::prefix('analytics')->group(function () {
+            Route::get('/overview', [AnalyticsController::class, 'overview']);
+            Route::get('/employees', [AnalyticsController::class, 'employees']);
+            Route::get('/teams', [AnalyticsController::class, 'teams']);
+            Route::get('/branches', [AnalyticsController::class, 'branches']);
+            Route::get('/leads', [AnalyticsController::class, 'leads']);
+            Route::get('/calls', [AnalyticsController::class, 'calls']);
+            Route::get('/follow-ups', [AnalyticsController::class, 'followUps']);
+            Route::post('/targets', [AnalyticsController::class, 'storeTarget']);
+            Route::get('/exports/{reportType}', [AnalyticsController::class, 'export']);
+        });
+
+        // -------------------------------------------------------------
+        // PART 8: CALL QUALITY ASSURANCE & AGENT COACHING APIS
+        // -------------------------------------------------------------
+        Route::prefix('quality')->group(function () {
+            Route::get('/overview', [QualityController::class, 'overview']);
+            Route::get('/reviews', [QualityController::class, 'reviews']);
+            Route::get('/evaluations', [QualityController::class, 'indexEvaluations']);
+            Route::post('/evaluations', [QualityController::class, 'storeEvaluation']);
+            Route::get('/evaluations/{id}', [QualityController::class, 'showEvaluation']);
+            Route::get('/my-evaluations', [QualityController::class, 'myEvaluations']);
+            Route::get('/scorecards', [QualityController::class, 'indexScorecards']);
+            Route::post('/scorecards', [QualityController::class, 'storeScorecard']);
+            Route::patch('/scorecards/{id}', [QualityController::class, 'updateScorecard']);
+            Route::post('/evaluations/{id}/disputes', [QualityController::class, 'storeDispute']);
+            Route::get('/disputes', [QualityController::class, 'indexDisputes']);
+            Route::patch('/disputes/{id}', [QualityController::class, 'resolveDispute']);
+        });
+
+        Route::prefix('coaching')->group(function () {
+            Route::get('/', [CoachingController::class, 'index']);
+            Route::post('/', [CoachingController::class, 'store']);
+            Route::patch('/{id}', [CoachingController::class, 'update']);
         });
     });
 });
